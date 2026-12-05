@@ -1,0 +1,12 @@
+[Unit]
+Description=Load separately validated YZD-S18 GPU/video modules
+After=systemd-udev-trigger.service
+Before=mediasrv.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/yzd-s18-load-drivers
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
