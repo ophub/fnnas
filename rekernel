@@ -199,7 +199,7 @@ download_debs() {
 
     # Extract the downloaded deb packages
     echo -e "${INFO} Extracting kernel deb packages..."
-    tar -xzf "${tmp_debs_path}/${latest_version}.tar.gz" -C "${fnnas_debs}/" ||
+    tar --no-same-owner -mxzf "${tmp_debs_path}/${latest_version}.tar.gz" -C "${fnnas_debs}/" ||
         error_msg "Failed to extract kernel deb packages."
     echo -e "${INFO} Kernel deb packages extracted to [ ${fnnas_debs} ]"
 
@@ -254,15 +254,20 @@ download_dtbs() {
 
     # Extract the downloaded DTB files
     echo -e "${INFO} Extracting kernel DTB files..."
-    tar -xzf "${tmp_dtbs_path}/${latest_version}.tar.gz" -C "${tmp_dtbs_path}/" ||
+    tar --no-same-owner -mxzf "${tmp_dtbs_path}/${latest_version}.tar.gz" -C "${tmp_dtbs_path}/" ||
         error_msg "Failed to extract kernel DTB files."
     echo -e "${INFO} Kernel DTB files extracted to [ ${tmp_dtbs_path} ]"
 
     # Extract individual platform dtbs
-    tar -xzf "${tmp_dtbs_path}/${latest_version}"/dtb-amlogic-${latest_version}*.tar.gz -C "${tmp_dtbs_path}/amlogic/"
-    tar -xzf "${tmp_dtbs_path}/${latest_version}"/dtb-allwinner-${latest_version}*.tar.gz -C "${tmp_dtbs_path}/allwinner/"
-    tar -xzf "${tmp_dtbs_path}/${latest_version}"/dtb-rockchip-${latest_version}*.tar.gz -C "${tmp_dtbs_path}/rockchip/"
-    cp -af "${tmp_dtbs_path}"/{allwinner,amlogic,rockchip} "${fnnas_dtbs}/"
+    local platform dtb_archive
+    shopt -s nullglob
+    for platform in amlogic allwinner rockchip; do
+        dtb_archive=("${tmp_dtbs_path}/${latest_version}"/dtb-${platform}-${latest_version}*.tar.gz)
+        [[ "${#dtb_archive[@]}" -eq 1 && -f "${dtb_archive[0]}" ]] || error_msg "Expected exactly one DTB archive for [ ${platform} ]."
+        tar --no-same-owner -mxzf "${dtb_archive[0]}" -C "${tmp_dtbs_path}/${platform}/" || error_msg "Failed to extract [ ${platform} ] DTB files."
+    done
+    shopt -u nullglob
+    cp -af "${tmp_dtbs_path}"/{allwinner,amlogic,rockchip} "${fnnas_dtbs}/" || error_msg "Failed to organize the DTB files."
     echo -e "${INFO} Kernel DTB files organized to [ ${fnnas_dtbs} ]"
 
     # Cleanup temporary download directory
@@ -294,7 +299,7 @@ extract_fnnas() {
     mkdir -p "${tmp_outpath}"/{boot,dtb,modules,headers} "${tmp_fnnas}" "${tmp_image}"
 
     fnnas_image_file="${tmp_image}/fnnas.img"
-    cp -f "${fnnas_path}/${fnnas_default_file}" "${fnnas_image_file}"
+    cp -f "${fnnas_path}/${fnnas_default_file}" "${fnnas_image_file}" || error_msg "Failed to copy the FnNAS image."
 
     # Setup loop device
     loop_old="$(losetup -P -f --show "${fnnas_image_file}")"
@@ -405,7 +410,7 @@ chroot_fnnas() {
         if [[ -f "/usr/bin/${qemu_binary_arm64}" ]]; then
             echo -e "${INFO} Copying [ ${qemu_binary_arm64} ] to chroot..."
             mkdir -p "${tmp_fnnas}/usr/bin"
-            cp -f "/usr/bin/${qemu_binary_arm64}" "${tmp_fnnas}/usr/bin/"
+            cp -f "/usr/bin/${qemu_binary_arm64}" "${tmp_fnnas}/usr/bin/" || error_msg "Failed to copy QEMU into the chroot."
         else
             # Check if QEMU binary already exists in the image
             if [[ ! -f "${tmp_fnnas}/usr/bin/${qemu_binary_arm64}" ]]; then
@@ -417,7 +422,7 @@ chroot_fnnas() {
     # Copy DNS configuration for network access inside chroot
     if [[ -f "/etc/resolv.conf" ]]; then
         echo -e "${INFO} Copying DNS config..."
-        cp -f /etc/resolv.conf "${tmp_fnnas}/etc/resolv.conf" 2>/dev/null
+        cp -f /etc/resolv.conf "${tmp_fnnas}/etc/resolv.conf" || error_msg "Failed to copy the DNS configuration."
     fi
 
     # Copy the chroot execution script
@@ -426,7 +431,7 @@ chroot_fnnas() {
     if [[ ! -f "${script_path}/chroot_fnnas.sh" ]]; then
         error_msg "Script not found: ${script_path}/chroot_fnnas.sh"
     fi
-    cp -f "${script_path}/chroot_fnnas.sh" "${tmp_fnnas}/root/"
+    cp -f "${script_path}/chroot_fnnas.sh" "${tmp_fnnas}/root/" || error_msg "Failed to copy the chroot script."
     chmod +x "${tmp_fnnas}/root/chroot_fnnas.sh"
 
     # Copy additional deb packages if a platform is specified
@@ -488,24 +493,24 @@ chroot_fnnas() {
     echo -e "${INFO} Extracting kernel artifacts from chroot..."
 
     # 1. Boot files
-    cp -rf "${tmp_fnnas}/boot/"*${kernel_version} "${tmp_outpath}/boot/"
+    cp -af "${tmp_fnnas}/boot/"*"${kernel_version}" "${tmp_outpath}/boot/" || error_msg "Failed to copy boot files."
     # 2. DTB files: Use official FnNAS DTBs to overwrite, then add chroot-generated DTBs
     [[ "${dtbs_install}" =~ ^(true|yes)$ && -d "${fnnas_dtbs}/${platform_name}" ]] && {
         echo -e "${INFO} Adding DTB files for platform: [ ${platform_name} ]..."
-        cp -rf "${fnnas_dtbs}/${platform_name}/"* "${tmp_outpath}/dtb/"
+        cp -af "${fnnas_dtbs}/${platform_name}/." "${tmp_outpath}/dtb/" || error_msg "Failed to copy downloaded DTB files."
     }
     echo -e "${INFO} Copying DTB files from chroot..."
-    cp -rf "${tmp_fnnas}/boot/dtb/${platform_name}/"* "${tmp_outpath}/dtb/"
+    cp -af "${tmp_fnnas}/boot/dtb/${platform_name}/." "${tmp_outpath}/dtb/" || error_msg "Failed to copy chroot DTB files."
     local tspi_4m_dtb="${tmp_outpath}/dtb/rk3588-lckfb-tspi-4m.dtb"
     if [[ "${platform_name}" == rockchip && "${kernel_version}" == 6.18.18-trim && -f "${tspi_4m_dtb}" ]]; then
         fix_tspi_4m_mclk "${tspi_4m_dtb}"
     fi
     # 3. Modules
     echo -e "${INFO} Copying modules from chroot..."
-    cp -rf "${tmp_fnnas}/usr/lib/modules/${kernel_version}" "${tmp_outpath}/modules/"
+    cp -af "${tmp_fnnas}/usr/lib/modules/${kernel_version}" "${tmp_outpath}/modules/" || error_msg "Failed to copy kernel modules."
     # 4. Headers
     echo -e "${INFO} Copying headers from chroot..."
-    cp -rf "${tmp_fnnas}/usr/src/linux-headers-${kernel_version}/"* "${tmp_outpath}/headers/"
+    cp -af "${tmp_fnnas}/usr/src/linux-headers-${kernel_version}/." "${tmp_outpath}/headers/" || error_msg "Failed to copy kernel headers."
 
     # Package kernel artifacts
     echo -e "${STEPS} Packaging kernel artifacts to [ ${out_path} ]..."
@@ -515,21 +520,21 @@ chroot_fnnas() {
 
     # Create tar.gz files
     echo -e "${INFO} Creating kernel archive files..."
-    (cd "${tmp_outpath}/boot" && tar -czf "${out_path}/${kernel_out}/boot-${platform_name}-${kernel_version}.tar.gz" *)
-    (cd "${tmp_outpath}/dtb" && tar -czf "${out_path}/${kernel_out}/dtb-${platform_name}-${kernel_version}.tar.gz" *)
-    (cd "${tmp_outpath}/modules" && tar -czf "${out_path}/${kernel_out}/modules-${platform_name}-${kernel_version}.tar.gz" *)
-    (cd "${tmp_outpath}/headers" && tar -czf "${out_path}/${kernel_out}/header-${platform_name}-${kernel_version}.tar.gz" *)
+    (cd "${tmp_outpath}/boot" && tar -czf "${out_path}/${kernel_out}/boot-${platform_name}-${kernel_version}.tar.gz" .) || error_msg "Failed to package kernel files."
+    (cd "${tmp_outpath}/dtb" && tar -czf "${out_path}/${kernel_out}/dtb-${platform_name}-${kernel_version}.tar.gz" .) || error_msg "Failed to package kernel files."
+    (cd "${tmp_outpath}/modules" && tar -czf "${out_path}/${kernel_out}/modules-${platform_name}-${kernel_version}.tar.gz" .) || error_msg "Failed to package kernel files."
+    (cd "${tmp_outpath}/headers" && tar -czf "${out_path}/${kernel_out}/header-${platform_name}-${kernel_version}.tar.gz" .) || error_msg "Failed to package kernel files."
     sync && sleep 3
 
     # Add sha256sum integrity verification file
     echo -e "${INFO} Generating sha256sums file..."
     cd "${out_path}/${kernel_out}/"
-    sha256sum * >sha256sums
+    sha256sum * >sha256sums || error_msg "Failed to generate sha256sums."
 
     # Final packaging
     cd "${current_path}"
     rm -f "${out_path}/${kernel_out}.tar.gz"
-    tar -czf "${out_path}/${kernel_out}.tar.gz" -C "${out_path}" "${kernel_out}"
+    tar -czf "${out_path}/${kernel_out}.tar.gz" -C "${out_path}" "${kernel_out}" || error_msg "Failed to create the final kernel archive."
     rm -rf "${out_path}/${kernel_out}"
 }
 

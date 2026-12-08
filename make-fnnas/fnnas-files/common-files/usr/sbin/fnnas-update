@@ -140,7 +140,7 @@ check_textoffset() {
     echo -e "${STEPS} Checking kernel TEXT_OFFSET..."
     (
         cd ${temp_dir}
-        tar -mxzf "${boot_tgz_file}" --wildcards "*${vmlinuz_name}"
+        tar --no-same-owner -mxzf "${boot_tgz_file}" --wildcards "*${vmlinuz_name}" || error_msg "Failed to extract the kernel image for TEXT_OFFSET checking."
     )
     # With TEXT_OFFSET patch is [ 0108 ], without TEXT_OFFSET patch is [ 0000 ] and need to ues [ UBOOT_OVERLOAD ] file.
     [[ "$(hexdump -n 15 -x "${temp_dir}/${vmlinuz_name}" 2>/dev/null | head -n 1 | awk '{print $7}')" == "0108" ]] && need_overload="no"
@@ -338,7 +338,7 @@ download_kernel() {
     echo -e "${INFO} Download kernel to:   [ ${kernel_path} ]"
     curl -fsSL "${kernel_down_from}" -o "${kernel_path}/${inputs_kernel}-${PLATFORM}.tar.gz"
     [[ "${?}" -ne "0" ]] && error_msg "Failed to download kernel."
-    tar -mxzf "${kernel_path}/${inputs_kernel}-${PLATFORM}.tar.gz" -C "${kernel_path}"
+    tar --no-same-owner -mxzf "${kernel_path}/${inputs_kernel}-${PLATFORM}.tar.gz" -C "${kernel_path}"
     [[ "${?}" -ne "0" ]] && error_msg "Failed to extract kernel [ ${inputs_kernel} ]. Aborting update."
     kernel_path="${kernel_path}/${inputs_kernel}-${PLATFORM}"
 
@@ -443,29 +443,29 @@ backup_kernel() {
 
     # 1. Pack the boot-*.tar.gz file
     rm -rf *
-    cp -rf /boot/*-${current_kernel_signature} -t .
+    cp -af "/boot"/*-"${current_kernel_signature}" -t .
     [[ "${?}" -ne "0" ]] && error_msg "(1/4) Failed to copy [ /boot/*-${current_kernel_signature} ] files."
     rm -rf dtb*
     chmod +x *
-    tar -czf boot-${PLATFORM}-${current_kernel_signature}.tar.gz *
+    tar -czf "boot-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
     mv -f *.tar.gz ${backup_path}/${current_kernel}
     [[ "${?}" -ne "0" ]] && error_msg "(1/4) Failed to move [ boot-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
     echo -e "${INFO} (1/4) Backup of [ boot-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
 
     # 2. Pack the dtb-*.tar.gz file
     rm -rf *
-    cp -rf /boot/dtb/${PLATFORM}/* -t .
+    cp -af "/boot/dtb/${PLATFORM}/." .
     [[ "${?}" -ne "0" ]] && error_msg "(2/4) Failed to copy [ /boot/dtb/${PLATFORM}/* ] files."
-    tar -czf dtb-${PLATFORM}-${current_kernel_signature}.tar.gz *
+    tar -czf "dtb-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
     mv -f *.tar.gz ${backup_path}/${current_kernel}
     [[ "${?}" -ne "0" ]] && error_msg "(2/4) Failed to move [ dtb-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
     echo -e "${INFO} (2/4) Backup of [ dtb-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
 
     # 3. Pack the modules-*.tar.gz file
     rm -rf *
-    cp -rf /usr/lib/modules/${current_kernel_signature} -t .
+    cp -af "/usr/lib/modules/${current_kernel_signature}" -t .
     [[ "${?}" -ne "0" ]] && error_msg "(3/4) Failed to copy [ /usr/lib/modules/${current_kernel_signature} ] files."
-    tar -czf modules-${PLATFORM}-${current_kernel_signature}.tar.gz *
+    tar -czf "modules-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
     mv -f *.tar.gz ${backup_path}/${current_kernel}
     [[ "${?}" -ne "0" ]] && error_msg "(3/4) Failed to move [ modules-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
     echo -e "${INFO} (3/4) Backup of [ modules-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
@@ -473,9 +473,9 @@ backup_kernel() {
     # 4. Pack the header-*.tar.gz file, header file is optional
     if [[ -d "/usr/src/linux-headers-${current_kernel_signature}" ]]; then
         rm -rf *
-        cp -rf /usr/src/linux-headers-${current_kernel_signature}/* -t .
-        [[ "${?}" -ne "0" ]] && error_msg "(4/4) Failed to copy [ /usr/src/linux-headers-${current_kernel_signature}/* ] files."
-        tar -czf header-${PLATFORM}-${current_kernel_signature}.tar.gz *
+        cp -af "/usr/src/linux-headers-${current_kernel_signature}/." .
+        [[ "${?}" -ne "0" ]] && error_msg "(4/4) Failed to copy [ /usr/src/linux-headers-${current_kernel_signature} ] files."
+        tar -czf "header-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
         mv -f *.tar.gz ${backup_path}/${current_kernel}
         [[ "${?}" -ne "0" ]] && error_msg "(4/4) Failed to move [ header-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
         echo -e "${INFO} (4/4) Backup of [ header-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
@@ -502,10 +502,10 @@ update_kernel() {
     rm -rf /boot/uInitrd /boot/Image /boot/zImage /boot/dtb-*
 
     # 01. For /boot five files
-    tar -mxzf boot-${PLATFORM}-${kernel_name}.tar.gz -C /boot
-    [[ "${PLATFORM}" == "amlogic" ]] && (cd /boot && cp -f uInitrd-${kernel_name} uInitrd && cp -f vmlinuz-${kernel_name} zImage)
+    tar --no-same-owner -mxzf "boot-${PLATFORM}-${kernel_name}.tar.gz" -C "/boot" || error_msg "Failed to extract the kernel package."
+    [[ "${PLATFORM}" == "amlogic" ]] && { (cd /boot && cp -f "uInitrd-${kernel_name}" uInitrd && cp -f "vmlinuz-${kernel_name}" zImage) || error_msg "Failed to prepare the Amlogic boot files."; }
     [[ "${PLATFORM}" == "rockchip" ]] && (cd /boot && ln -sf uInitrd-${kernel_name} uInitrd && ln -sf vmlinuz-${kernel_name} Image)
-    [[ "${PLATFORM}" == "allwinner" ]] && (cd /boot && cp -f uInitrd-${kernel_name} uInitrd && cp -f vmlinuz-${kernel_name} Image)
+    [[ "${PLATFORM}" == "allwinner" ]] && { (cd /boot && cp -f "uInitrd-${kernel_name}" uInitrd && cp -f "vmlinuz-${kernel_name}" Image) || error_msg "Failed to prepare the Allwinner boot files."; }
     # wxy-oect: MODEL_ID numbers r306 and r307, require special handling of uInitrd
     [[ "${MODEL_ID}" =~ ^(r306|r307)$ ]] && (cd /boot && ln -sf initrd.img-${kernel_name} uInitrd)
     [[ "$(ls /boot/*${kernel_name}* -l 2>/dev/null | grep "^-" | wc -l)" -ge "4" ]] || error_msg "The /boot files is missing."
@@ -513,7 +513,7 @@ update_kernel() {
 
     # 02. For /boot/dtb/${PLATFORM}/*
     [[ -d "/boot/dtb/${PLATFORM}" ]] || mkdir -p /boot/dtb/${PLATFORM}
-    tar -mxzf dtb-${PLATFORM}-${kernel_name}.tar.gz -C /boot/dtb/${PLATFORM}
+    tar --no-same-owner -mxzf "dtb-${PLATFORM}-${kernel_name}.tar.gz" -C "/boot/dtb/${PLATFORM}" || error_msg "Failed to extract the kernel package."
     [[ "${PLATFORM}" == "rockchip" ]] && ln -sf dtb /boot/dtb-${kernel_name}
     [[ "$(ls /boot/dtb/${PLATFORM} -l 2>/dev/null | grep "^-" | wc -l)" -ge "2" ]] || error_msg "/boot/dtb/${PLATFORM} files is missing."
     echo -e "${INFO} (2/4) Unpacking [ dtb-${PLATFORM}-${kernel_name}.tar.gz ] succeeded."
@@ -522,7 +522,7 @@ update_kernel() {
     if [[ -f "header-${PLATFORM}-${kernel_name}.tar.gz" ]]; then
         header_path="linux-headers-${kernel_name}"
         rm -rf /usr/src/linux-headers-* && mkdir -p "/usr/src/${header_path}"
-        tar -mxzf header-${PLATFORM}-${kernel_name}.tar.gz -C /usr/src/${header_path}
+        tar --no-same-owner -mxzf "header-${PLATFORM}-${kernel_name}.tar.gz" -C "/usr/src/${header_path}" || error_msg "Failed to extract kernel headers."
         [[ -d "/usr/src/${header_path}/include" ]] || error_msg "/usr/src/${header_path}/include folder is missing."
         echo -e "${INFO} (3/4) Unpacking [ header-${PLATFORM}-${kernel_name}.tar.gz ] succeeded."
     else
@@ -530,8 +530,12 @@ update_kernel() {
     fi
 
     # 04. For /usr/lib/modules/${kernel_name}
+    modules_stage="$(mktemp -d)"
+    tar --no-same-owner -mxzf "modules-${PLATFORM}-${kernel_name}.tar.gz" -C "${modules_stage}" || error_msg "Failed to extract kernel modules."
+    [[ -d "${modules_stage}/${kernel_name}" ]] || error_msg "/usr/lib/modules/${kernel_name} kernel folder is missing."
     rm -rf /usr/lib/modules/*
-    tar -mxzf modules-${PLATFORM}-${kernel_name}.tar.gz -C /usr/lib/modules
+    mv "${modules_stage}/${kernel_name}" /usr/lib/modules/ || error_msg "Failed to install kernel modules."
+    rm -rf "${modules_stage}"
     [[ -n "${header_path}" ]] && (cd /usr/lib/modules/${kernel_name}/ && rm -f build source && ln -sf /usr/src/${header_path} build)
     [[ -d "/usr/lib/modules/${kernel_name}" ]] || error_msg "/usr/lib/modules/${kernel_name} kernel folder is missing."
     echo -e "${INFO} (4/4) Unpacking [ modules-${PLATFORM}-${kernel_name}.tar.gz ] succeeded."
@@ -568,8 +572,8 @@ update_uboot() {
     if [[ "${need_overload}" == "yes" ]]; then
         echo -e "${INFO} Copy u-boot: [ ${UBOOT_OVERLOAD} ]"
         run_on_emmc="$(lsblk -l -o NAME | grep -oE "^${DISK_NAME}boot0")"
-        [[ ! -f "/boot/u-boot.ext" ]] && cp -f /boot/${UBOOT_OVERLOAD} /boot/u-boot.ext
-        [[ ! -f "/boot/u-boot.emmc" && -n "${run_on_emmc}" ]] && cp -f /boot/u-boot.ext /boot/u-boot.emmc
+        [[ ! -f "/boot/u-boot.ext" ]] && { cp -f "/boot/${UBOOT_OVERLOAD}" /boot/u-boot.ext || error_msg "Failed to copy u-boot.ext."; }
+        [[ ! -f "/boot/u-boot.emmc" && -n "${run_on_emmc}" ]] && { cp -f /boot/u-boot.ext /boot/u-boot.emmc || error_msg "Failed to copy u-boot.emmc."; }
         chmod +x /boot/u-boot.*
     else
         echo -e "${INFO} Overload file not required, skipping."
@@ -741,7 +745,7 @@ sos_kernel() {
             cp -f /boot/u-boot.ext u-boot.emmc
             chmod +x u-boot.ext u-boot.emmc
         }
-        cp -rf /boot/{*-${kernel_signature},uInitrd,*Image,dtb} -t .
+        cp -rf /boot/{*-"${kernel_signature}",uInitrd,*Image,dtb} -t .
         [[ "${?}" -ne "0" ]] && error_msg "(1/3) [ boot ] kernel files rescue failed."
         echo -e "${INFO} (1/3) [ boot ] kernel files rescue succeeded."
 
@@ -774,7 +778,7 @@ sos_kernel() {
     if [[ -d "${rescue_path}/rootfs/usr/lib/modules" ]]; then
         cd ${rescue_path}/rootfs/usr/lib/modules
         rm -rf *
-        cp -rf /usr/lib/modules/${kernel_signature} -t .
+        cp -af "/usr/lib/modules/${kernel_signature}" -t .
         [[ "${?}" -ne "0" ]] && error_msg "(2/3) [ modules ] kernel files rescue failed."
         echo -e "${INFO} (2/3) [ modules ] kernel files rescue succeeded."
     else
@@ -785,7 +789,7 @@ sos_kernel() {
     if [[ -d "/usr/src/linux-headers-${kernel_signature}" ]]; then
         cd ${rescue_path}/rootfs/usr/src
         rm -rf linux-headers-*
-        cp -rf /usr/src/linux-headers-${kernel_signature} -t .
+        cp -af "/usr/src/linux-headers-${kernel_signature}" -t .
         [[ "${?}" -ne "0" ]] && error_msg "(3/3) [ headers ] kernel files rescue failed."
         echo -e "${INFO} (3/3) [ headers ] kernel files rescue succeeded."
     else
