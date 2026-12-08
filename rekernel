@@ -341,6 +341,17 @@ unmount_fnnas() {
     sync && sleep 3
 }
 
+fix_tspi_4m_mclk() {
+    local dtb="${1}" codec cru clock
+    codec="$(fdtget -t s "${dtb}" /__symbols__ es8388)" || error_msg "Cannot find the Taishan Pi 4M audio codec."
+    read -r cru clock < <(fdtget -t u "${dtb}" "${codec}" clocks) || error_msg "Cannot read the Taishan Pi 4M codec clock."
+
+    # FnNAS 6.18.18-trim exports I2S0_8CH_MCLKOUT (49).
+    if [[ "${clock}" == 722 ]]; then
+        fdtput -t u "${dtb}" "${codec}" clocks "${cru}" 49 || error_msg "Cannot set the Taishan Pi 4M codec clock."
+    fi
+}
+
 chroot_fnnas() {
     cd "${current_path}"
     echo -e "${STEPS} Preparing chroot environment..."
@@ -485,6 +496,10 @@ chroot_fnnas() {
     }
     echo -e "${INFO} Copying DTB files from chroot..."
     cp -rf "${tmp_fnnas}/boot/dtb/${platform_name}/"* "${tmp_outpath}/dtb/"
+    local tspi_4m_dtb="${tmp_outpath}/dtb/rk3588-lckfb-tspi-4m.dtb"
+    if [[ "${platform_name}" == rockchip && "${kernel_version}" == 6.18.18-trim && -f "${tspi_4m_dtb}" ]]; then
+        fix_tspi_4m_mclk "${tspi_4m_dtb}"
+    fi
     # 3. Modules
     echo -e "${INFO} Copying modules from chroot..."
     cp -rf "${tmp_fnnas}/usr/lib/modules/${kernel_version}" "${tmp_outpath}/modules/"
