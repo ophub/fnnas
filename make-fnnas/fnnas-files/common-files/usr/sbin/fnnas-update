@@ -439,44 +439,45 @@ backup_kernel() {
 
     # Create temporary file directory
     kernel_tmp_path="$(mktemp -d)"
-    cd ${kernel_tmp_path}
+    mkdir -p "${kernel_tmp_path}/staging"
+    cd "${kernel_tmp_path}/staging"
 
     # 1. Pack the boot-*.tar.gz file
-    rm -rf *
-    cp -af "/boot"/*-"${current_kernel_signature}" -t .
+    rm -rf ./* ./.??*
+    cp -rLf "/boot"/*-"${current_kernel_signature}" -t .
     [[ "${?}" -ne "0" ]] && error_msg "(1/4) Failed to copy [ /boot/*-${current_kernel_signature} ] files."
     rm -rf dtb*
     chmod +x *
-    tar -czf "boot-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
-    mv -f *.tar.gz ${backup_path}/${current_kernel}
+    tar -czf "${kernel_tmp_path}/boot-${PLATFORM}-${current_kernel_signature}.tar.gz" -C "${kernel_tmp_path}/staging" . || error_msg "Failed to create the kernel backup archive."
+    mv -f "${kernel_tmp_path}/boot-${PLATFORM}-${current_kernel_signature}.tar.gz" ${backup_path}/${current_kernel}
     [[ "${?}" -ne "0" ]] && error_msg "(1/4) Failed to move [ boot-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
     echo -e "${INFO} (1/4) Backup of [ boot-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
 
     # 2. Pack the dtb-*.tar.gz file
-    rm -rf *
+    rm -rf ./* ./.??*
     cp -af "/boot/dtb/${PLATFORM}/." .
     [[ "${?}" -ne "0" ]] && error_msg "(2/4) Failed to copy [ /boot/dtb/${PLATFORM}/* ] files."
-    tar -czf "dtb-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
-    mv -f *.tar.gz ${backup_path}/${current_kernel}
+    tar -czf "${kernel_tmp_path}/dtb-${PLATFORM}-${current_kernel_signature}.tar.gz" -C "${kernel_tmp_path}/staging" . || error_msg "Failed to create the kernel backup archive."
+    mv -f "${kernel_tmp_path}/dtb-${PLATFORM}-${current_kernel_signature}.tar.gz" ${backup_path}/${current_kernel}
     [[ "${?}" -ne "0" ]] && error_msg "(2/4) Failed to move [ dtb-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
     echo -e "${INFO} (2/4) Backup of [ dtb-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
 
     # 3. Pack the modules-*.tar.gz file
-    rm -rf *
+    rm -rf ./* ./.??*
     cp -af "/usr/lib/modules/${current_kernel_signature}" -t .
     [[ "${?}" -ne "0" ]] && error_msg "(3/4) Failed to copy [ /usr/lib/modules/${current_kernel_signature} ] files."
-    tar -czf "modules-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
-    mv -f *.tar.gz ${backup_path}/${current_kernel}
+    tar -czf "${kernel_tmp_path}/modules-${PLATFORM}-${current_kernel_signature}.tar.gz" -C "${kernel_tmp_path}/staging" . || error_msg "Failed to create the kernel backup archive."
+    mv -f "${kernel_tmp_path}/modules-${PLATFORM}-${current_kernel_signature}.tar.gz" ${backup_path}/${current_kernel}
     [[ "${?}" -ne "0" ]] && error_msg "(3/4) Failed to move [ modules-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
     echo -e "${INFO} (3/4) Backup of [ modules-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
 
     # 4. Pack the header-*.tar.gz file, header file is optional
     if [[ -d "/usr/src/linux-headers-${current_kernel_signature}" ]]; then
-        rm -rf *
+        rm -rf ./* ./.??*
         cp -af "/usr/src/linux-headers-${current_kernel_signature}/." .
         [[ "${?}" -ne "0" ]] && error_msg "(4/4) Failed to copy [ /usr/src/linux-headers-${current_kernel_signature} ] files."
-        tar -czf "header-${PLATFORM}-${current_kernel_signature}.tar.gz" . || error_msg "Failed to create the kernel backup archive."
-        mv -f *.tar.gz ${backup_path}/${current_kernel}
+        tar -czf "${kernel_tmp_path}/header-${PLATFORM}-${current_kernel_signature}.tar.gz" -C "${kernel_tmp_path}/staging" . || error_msg "Failed to create the kernel backup archive."
+        mv -f "${kernel_tmp_path}/header-${PLATFORM}-${current_kernel_signature}.tar.gz" ${backup_path}/${current_kernel}
         [[ "${?}" -ne "0" ]] && error_msg "(4/4) Failed to move [ header-${PLATFORM}-${current_kernel_signature}.tar.gz ] files."
         echo -e "${INFO} (4/4) Backup of [ header-${PLATFORM}-${current_kernel_signature}.tar.gz ] succeeded."
     else
@@ -777,7 +778,7 @@ sos_kernel() {
     # 02. For /usr/lib/modules/${kernel_signature}
     if [[ -d "${rescue_path}/rootfs/usr/lib/modules" ]]; then
         cd ${rescue_path}/rootfs/usr/lib/modules
-        rm -rf *
+        rm -rf ./* ./.??*
         cp -af "/usr/lib/modules/${kernel_signature}" -t .
         [[ "${?}" -ne "0" ]] && error_msg "(2/3) [ modules ] kernel files rescue failed."
         echo -e "${INFO} (2/3) [ modules ] kernel files rescue succeeded."
