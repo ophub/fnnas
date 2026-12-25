@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/dts-v1/;
+/plugin/;
+
+/ {
+    fragment@0 {
+        target-path = "/soc/video-decoder@ff620000";
+        __overlay__ {
+            interrupts = <0 44 1>, <0 32 1>, <0 43 1>;
+            interrupt-names = "vdec", "esparser", "mbox0";
+        };
+    };
+};

@@ -832,7 +832,8 @@ make_image() {
 
     # Set partition labels
     if [[ "${partition_table_type}" == "msdos" ]]; then
-        echo "label-id: 0x${FAT_ID_RAW}" | sfdisk "${loop_new}" >/dev/null 2>&1
+        sfdisk --disk-id "${loop_new}" "0x${FAT_ID_RAW}" >/dev/null 2>&1 ||
+            error_msg "Failed to set the MBR disk identifier."
     elif [[ "${partition_table_type}" == "gpt" ]]; then
         parted -s "${build_image_file}" name 1 BOOT 2>/dev/null
         parted -s "${build_image_file}" name 2 ROOTFS 2>/dev/null
@@ -972,9 +973,7 @@ refactor_bootfs() {
     [[ -f "${uenv_conf_file}" ]] && {
         sed -i \
             -e "s|LABEL=ROOTFS|${uenv_rootdev}|g" \
-            -e "s|meson.*.dtb|${FDTFILE}|g" \
-            -e "s|sun.*.dtb|${FDTFILE}|g" \
-            -e "s|rk.*.dtb|${FDTFILE}|g" \
+            -e "s|^\\(FDT=.*/\\)[^/]*\\.dtb$|\\1${FDTFILE}|" \
             "${uenv_conf_file}"
     }
 
@@ -984,9 +983,7 @@ refactor_bootfs() {
     [[ -f "${boot_extlinux_file}" ]] && {
         sed -i \
             -e "s|LABEL=ROOTFS|${uenv_rootdev}|g" \
-            -e "s|meson.*.dtb|${FDTFILE}|g" \
-            -e "s|sun.*.dtb|${FDTFILE}|g" \
-            -e "s|rk.*.dtb|${FDTFILE}|g" \
+            -e "s|^\\([[:space:]]*FDT[[:space:]][[:space:]]*.*/\\)[^/]*\\.dtb$|\\1${FDTFILE}|I" \
             "${boot_extlinux_file}"
         # If needed, such as t95z(s905x), rename delete .bak
         [[ "${BOOT_CONF}" == "extlinux.conf" ]] && mv -f "${boot_extlinux_file}" "${rename_extlinux_file}"

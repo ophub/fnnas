@@ -1,0 +1,60 @@
+--- a/vdec/codec_h264_g12a.c
++++ b/vdec/codec_h264_g12a.c
+@@ -410,7 +410,7 @@
+ 	if (sess->priv)
+ 		return 0;
+ 
+-	h264 = kzalloc_obj(*h264);
++	h264 = kzalloc(sizeof(*h264), GFP_KERNEL);
+ 	if (!h264)
+ 		return -ENOMEM;
+ 
+@@ -1584,7 +1584,7 @@
+ 	if (!h264->pic_state.active || !h264->pic_state.vbuf)
+ 		return -EINVAL;
+ 
+-	frame = kzalloc_obj(*frame);
++	frame = kzalloc(sizeof(*frame), GFP_KERNEL);
+ 	if (!frame) {
+ 		v4l2_m2m_buf_done(h264->pic_state.vbuf, VB2_BUF_STATE_ERROR);
+ 		h264_multi_dpb_picture_reset(&h264->pic_state);
+--- a/vdec/codec_hevc.c
++++ b/vdec/codec_hevc.c
+@@ -516,7 +516,7 @@
+ 	if (hevc)
+ 		return hevc;
+ 
+-	hevc = kzalloc_obj(*hevc);
++	hevc = kzalloc(sizeof(*hevc), GFP_KERNEL);
+ 	if (!hevc)
+ 		return NULL;
+ 
+--- a/vdec/Makefile
++++ b/vdec/Makefile
+@@ -9,3 +9,4 @@
+ meson-vdec-$(CONFIG_VIDEO_MESON_VDEC_KUNIT_TEST) += codec_h264_g12a_dpb_test.o
+ 
+ obj-$(CONFIG_VIDEO_MESON_VDEC) += meson-vdec.o
++obj-m += v4l2-h264.o
+--- a/venc-h264/venc_v4l2.c
++++ b/venc-h264/venc_v4l2.c
+@@ -232,7 +232,7 @@
+ 	dst = v4l2_m2m_dst_buf_remove(m2m);
+ 	last = v4l2_m2m_is_last_draining_src_buf(m2m, src);
+ 	src->sequence = ctx->out_seq++;
+-	v4l2_m2m_buf_copy_metadata(src, dst);
++	v4l2_m2m_buf_copy_metadata(src, dst, false);
+ 	dst->flags &= ~(V4L2_BUF_FLAG_KEYFRAME | V4L2_BUF_FLAG_PFRAME);
+ 	dst->flags |= idr ? V4L2_BUF_FLAG_KEYFRAME : V4L2_BUF_FLAG_PFRAME;
+ 	dst->sequence = ctx->cap_seq++;
+--- a/venc-hevc/venc_v4l2.c
++++ b/venc-hevc/venc_v4l2.c
+@@ -188,7 +188,7 @@
+ 	dst = v4l2_m2m_dst_buf_remove(m2m);
+ 	last = v4l2_m2m_is_last_draining_src_buf(m2m, src);
+ 	src->sequence = ctx->out_seq++;
+-	v4l2_m2m_buf_copy_metadata(src, dst);
++	v4l2_m2m_buf_copy_metadata(src, dst, false);
+ 	dst->flags &= ~(V4L2_BUF_FLAG_KEYFRAME | V4L2_BUF_FLAG_PFRAME);
+ 	dst->flags |= key ? V4L2_BUF_FLAG_KEYFRAME : V4L2_BUF_FLAG_PFRAME;
+ 	dst->sequence = ctx->cap_seq++;
