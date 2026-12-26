@@ -100,6 +100,7 @@ on:
           - lckfb-tspi-3m
           - lckfb-tspi-4m
           - leez
+          - linkfog-ala2
           - lubancat-1
           - lubancat-2
           - lubancat-3
@@ -111,7 +112,6 @@ on:
           - lz-d3588
           - lz-k3568
           - lzk4
-          - linkfog-ala2
           - md1000
           - mrkaio-m68s
           - mytv-net1
