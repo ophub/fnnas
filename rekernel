@@ -502,7 +502,7 @@ chroot_fnnas() {
     echo -e "${INFO} Copying DTB files from chroot..."
     cp -af "${tmp_fnnas}/boot/dtb/${platform_name}/." "${tmp_outpath}/dtb/" || error_msg "Failed to copy chroot DTB files."
     local tspi_4m_dtb="${tmp_outpath}/dtb/rk3588-lckfb-tspi-4m.dtb"
-    if [[ "${platform_name}" == rockchip && "${kernel_version}" == 6.18.18-trim && -f "${tspi_4m_dtb}" ]]; then
+    if [[ "${platform_name}" == rockchip && "${kernel_version}" =~ ^6.18 && -f "${tspi_4m_dtb}" ]]; then
         fix_tspi_4m_mclk "${tspi_4m_dtb}"
     fi
     # 3. Modules
@@ -514,7 +514,7 @@ chroot_fnnas() {
 
     # Package kernel artifacts
     echo -e "${STEPS} Packaging kernel artifacts to [ ${out_path} ]..."
-    kernel_out="$(echo ${kernel_version} | awk -F'-' '{print $1}')-${platform_name}"
+    kernel_out="$(echo "${kernel_version}" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')-${platform_name}"
     [[ -d "${out_path}/${kernel_out}" ]] && rm -rf "${out_path}/${kernel_out}"
     mkdir -p "${out_path}/${kernel_out}"
 
