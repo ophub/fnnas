@@ -12,15 +12,12 @@ on:
       fnnas_base_version:
         description: "Select fnnas base image version"
         required: false
-        default: "rockchip_1253"
+        default: "rockchip_3132"
         type: choice
         options:
-          - amlogic_1252
-          - amlogic_693
-          - rockchip_1253
-          - rockchip_692
-          - allwinner_1254
-          - allwinner_691
+          - allwinner_3136
+          - amlogic_3138
+          - rockchip_3132
       fnnas_board:
         description: "Select fnnas device board"
         required: false
@@ -297,7 +294,6 @@ on:
         type: choice
         options:
           - 6.18.y
-          - 6.12.y
       auto_kernel:
         description: "Auto use the latest kernel"
         required: false

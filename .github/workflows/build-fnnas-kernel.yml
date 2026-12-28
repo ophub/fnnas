@@ -17,12 +17,9 @@ on:
         type: choice
         options:
           - all
-          - amlogic_1252
-          - amlogic_693
-          - rockchip_1253
-          - rockchip_692
-          - allwinner_1254
-          - allwinner_691
+          - allwinner_3136
+          - amlogic_3138
+          - rockchip_3132
       dtbs_version:
         description: "Set kernel dtbs version"
         required: false
@@ -30,7 +27,6 @@ on:
         type: choice
         options:
           - 6.18.y
-          - 6.12.y
       dtbs_install:
         description: "Install kernel dtbs files"
         required: false
@@ -64,7 +60,7 @@ jobs:
         id: set-matrix
         run: |
           if [[ "${{ inputs.fnnas_base_version }}" == "all" ]]; then
-            MATRIX='{"include":[{"fnnas_base_version":"amlogic_1252","dtbs_version":"6.18.y"},{"fnnas_base_version":"amlogic_693","dtbs_version":"6.12.y"},{"fnnas_base_version":"rockchip_1253","dtbs_version":"6.18.y"},{"fnnas_base_version":"rockchip_692","dtbs_version":"6.12.y"},{"fnnas_base_version":"allwinner_1254","dtbs_version":"6.18.y"},{"fnnas_base_version":"allwinner_691","dtbs_version":"6.12.y"}]}'
+            MATRIX='{"include":[{"fnnas_base_version":"amlogic_3138","dtbs_version":"6.18.y"},{"fnnas_base_version":"rockchip_3132","dtbs_version":"6.18.y"},{"fnnas_base_version":"allwinner_3136","dtbs_version":"6.18.y"}]}'
           else
             MATRIX='{"include":[{"fnnas_base_version":"${{ inputs.fnnas_base_version }}","dtbs_version":"${{ inputs.dtbs_version }}"}]}'
           fi
