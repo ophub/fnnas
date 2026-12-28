@@ -117,7 +117,7 @@ if [[ "${FDTFILE}" =~ ^(rk3588-smart-am60\.dtb|rk3588s-orangepi-5b\.dtb)$ ]]; th
 fi
 
 # For nsy-g16-plus/nsy-g68-plus/bdy-g18-pro/linkfog-ala2 boards (Rockchip)
-if [[ "${FDTFILE}" =~ ^(rk3568-nsy-g16-plus\.dtb|rk3568-nsy-g68-plus\.dtb|rk3568-bdy-g18-pro\.dtb|rk3568-ala2\.dtb)$ ]]; then
+if [[ "${FDTFILE}" =~ ^(rk3568-nsy-g16-plus\.dtb|rk3568-nsy-g68-plus\.dtb|rk3568-bdy-g18-pro\.dtb|rk3568-ala2\.dtb|rk3568-linkfog-ala2-bsp\.dtb)$ ]]; then
     (
         # Wait for network to be up
         sleep 10
